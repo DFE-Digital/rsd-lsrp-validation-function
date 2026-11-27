@@ -2,19 +2,30 @@
 using GovUK.Dfe.Lsrp.FileValidator.Services;
 using Microsoft.Extensions.Configuration;
 using Xunit.Abstractions;
+using System.Text.Json;
 
 namespace GovUK.Dfe.Lsrp.FileValidator.Tests;
 
 public class FilenameValidatorTest(ITestOutputHelper output)
 {
+    private const string FilenamePrefix = "lsrp-quarterly-return-";
+    private const string FilenameFormatIncorrectMessage = "FilenameFormatIncorrectMessage test";
+    private const string LocalAuthorityMismatchMessage = "LocalAuthorityMismatchMessage test";
+    private const string FileExtensionIncorrectMessage = "FileExtensionIncorrectMessage test";
+    private static readonly IConfiguration configuration;
+
+    static FilenameValidatorTest()
+    {
+        configuration = CreateConfiguration();
+    }
+
     [Fact]
     public async Task ValidateFilename_ShouldReturnTrueForValidFilenameAsync()
     {
         // Arrange
-        var filename = "lsrp-quarterly-return-september-2026-301-barking-and-dagenham.xlsx";
+        var filename = $"{FilenamePrefix}301-barking-and-dagenham.xlsx";
 
         // Act
-        IConfiguration configuration = CreateConfiguration();
         var validator = new FilenameValidator(configuration, new TestLogger<FilenameValidator>(output));
         List<string> errors = [];
         bool result = await validator.ValidateFilenameAsync(filename, new LocalAuthority { Code = "301", Name = "Barking and Dagenham" }, errors);
@@ -28,10 +39,9 @@ public class FilenameValidatorTest(ITestOutputHelper output)
     public async Task ValidateFilename_ShouldReturnTrueForValidUppercaseFilenameAsync()
     {
         // Arrange
-        var filename = "LSRP-QUARTERLY-RETURN-SEPTEMBER-2026-301-BARKING-AND-DAGENHAM.XLSX";
+        var filename = $"{FilenamePrefix.ToUpper()}301-BARKING-AND-DAGENHAM.XLSX";
 
         // Act
-        IConfiguration configuration = CreateConfiguration();
         var validator = new FilenameValidator(configuration, new TestLogger<FilenameValidator>(output));
         List<string> errors = [];
         bool result = await validator.ValidateFilenameAsync(filename, new LocalAuthority { Code = "301", Name = "Barking and Dagenham" }, errors);
@@ -48,7 +58,6 @@ public class FilenameValidatorTest(ITestOutputHelper output)
         var filename = "invalid-filename.xlsx";
 
         // Act
-        IConfiguration configuration = CreateConfiguration();
         var validator = new FilenameValidator(configuration, new TestLogger<FilenameValidator>(output));
         List<string> errors = [];
         var result = await validator.ValidateFilenameAsync(filename, new LocalAuthority { Code = "301", Name = "Barking and Dagenham" }, errors);
@@ -56,6 +65,7 @@ public class FilenameValidatorTest(ITestOutputHelper output)
         // Assert
         Assert.False(result);
         Assert.NotEmpty(errors);
+        Assert.Equal(FilenameFormatIncorrectMessage, errors[0]);
         output.WriteLine($"Errors: {string.Join(", ", errors)}");
     }
 
@@ -63,10 +73,9 @@ public class FilenameValidatorTest(ITestOutputHelper output)
     public async Task ValidateFilename_ShouldReturnFalseForNonMatchingLocalAuthorityAsync()
     {
         // Arrange
-        var filename = "lsrp-quarterly-return-September-2026-999-invalid-local-authority.xlsx";
+        var filename = $"{FilenamePrefix}999-invalid-local-authority.xlsx";
 
         // Act
-        IConfiguration configuration = CreateConfiguration();
         var validator = new FilenameValidator(configuration, new TestLogger<FilenameValidator>(output));
         List<string> errors = [];
         var result = await validator.ValidateFilenameAsync(filename, new LocalAuthority { Code = "301", Name = "Barking and Dagenham" }, errors);
@@ -74,6 +83,7 @@ public class FilenameValidatorTest(ITestOutputHelper output)
         // Assert
         Assert.False(result);
         Assert.NotEmpty(errors);
+        Assert.Equal(LocalAuthorityMismatchMessage, errors[0]);
         output.WriteLine($"Errors: {string.Join(", ", errors)}");
     }
 
@@ -84,7 +94,6 @@ public class FilenameValidatorTest(ITestOutputHelper output)
         var filename = "lsrp-quarterly-return-September-2026-301-barking-and-dagenham.csv";
 
         // Act
-        IConfiguration configuration = CreateConfiguration();
         var validator = new FilenameValidator(configuration, new TestLogger<FilenameValidator>(output));
         List<string> errors = [];
         var result = await validator.ValidateFilenameAsync(filename, new LocalAuthority { Code = "301", Name = "Barking and Dagenham" }, errors);
@@ -92,6 +101,7 @@ public class FilenameValidatorTest(ITestOutputHelper output)
         // Assert
         Assert.False(result);
         Assert.NotEmpty(errors);
+        Assert.Equal(FileExtensionIncorrectMessage, errors[0]);
         output.WriteLine($"Errors: {string.Join(", ", errors)}");
     }
 
@@ -99,10 +109,9 @@ public class FilenameValidatorTest(ITestOutputHelper output)
     public async Task ValidateFilename_ShouldReturnFalseForShortFilenameAsync()
     {
         // Arrange
-        var filename = "lsrp-quarterly-return-september-2026-.xlsx";
+        var filename = $"{FilenamePrefix}.xlsx";
 
         // Act
-        IConfiguration configuration = CreateConfiguration();
         var validator = new FilenameValidator(configuration, new TestLogger<FilenameValidator>(output));
         List<string> errors = [];
         bool result = await validator.ValidateFilenameAsync(filename, new LocalAuthority { Code = "301", Name = "Barking and Dagenham" }, errors);
@@ -110,18 +119,44 @@ public class FilenameValidatorTest(ITestOutputHelper output)
         // Assert
         Assert.False(result);
         Assert.NotEmpty(errors);
+        Assert.Equal(FilenameFormatIncorrectMessage, errors[0]);
+        output.WriteLine($"Errors: {string.Join(", ", errors)}");
+    }
+
+    [Fact]
+    public async Task ValidateFilename_ShouldReturnFalseForFilenameWithIncorrectPrefixAsync()
+    {
+        // Arrange
+        var filename = $"{FilenamePrefix}-September-2026-301-barking-and-dagenham.xlsx";
+
+        // Act
+        var validator = new FilenameValidator(configuration, new TestLogger<FilenameValidator>(output));
+        List<string> errors = [];
+        bool result = await validator.ValidateFilenameAsync(filename, new LocalAuthority { Code = "301", Name = "Barking and Dagenham" }, errors);
+
+        // Assert
+        Assert.False(result);
+        Assert.NotEmpty(errors);
+        Assert.Equal(FilenameFormatIncorrectMessage, errors[0]);
         output.WriteLine($"Errors: {string.Join(", ", errors)}");
     }
 
     private static IConfiguration CreateConfiguration()
-        => new ConfigurationBuilder()
+    {
+        using FileStream localSettingsStream = File.OpenRead("local.settings.json");
+        using JsonDocument localSettings = JsonDocument.Parse(localSettingsStream);
+        using MemoryStream valuesStream = new(JsonSerializer.SerializeToUtf8Bytes(localSettings.RootElement.GetProperty("Values")));
+
+        return new ConfigurationBuilder()
+            .AddJsonStream(valuesStream)
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["FilenamePrefix"] = "lsrp-quarterly-return-September-2026-",
-                ["LocalAuthorityMismatchMessage"] = "LocalAuthorityMismatchMessage test",
-                ["FilenameFormatIncorrectMessage"] = "FilenameFormatIncorrectMessage test",
-                ["FileExtensionIncorrectMessage"] = "FileExtensionIncorrectMessage test",
+                ["LocalAuthorityMismatchMessage"] = LocalAuthorityMismatchMessage,
+                ["FilenameFormatIncorrectMessage"] = FilenameFormatIncorrectMessage,
+                ["FileExtensionIncorrectMessage"] = FileExtensionIncorrectMessage
             })
+
             .Build();
+    }
 }
 

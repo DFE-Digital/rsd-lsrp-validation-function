@@ -30,17 +30,17 @@ public class FilenameValidator(IConfiguration configuration, ILogger<FilenameVal
             return false;
         }
 
-        string? laCode = GetLaCode(filename, expectedPrefix);
-        if (laCode == null)
+        LocalAuthority? la = GetLocalAuthority(filename, expectedPrefix);
+        if (la == null || string.IsNullOrWhiteSpace(la.Code))
         {
             logger.LogWarning("Filename does not have the expected format.");
             AddError(errors, "FilenameFormatIncorrectMessage");
             return false;
         }
 
-        if (!string.Equals(localAuthority.Code, laCode, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(localAuthority.Code, la.Code, StringComparison.OrdinalIgnoreCase))
         {
-            logger.LogWarning("Local authority code {laCode} does not match that in message {messageLaCode}.", laCode, localAuthority.Code);
+            logger.LogWarning("Local authority code {laCode} does not match that in message {messageLaCode}.", la.Code, localAuthority.Code);
             AddError(errors, "LocalAuthorityMismatchMessage");
             return false;
         }
@@ -52,10 +52,11 @@ public class FilenameValidator(IConfiguration configuration, ILogger<FilenameVal
 
     private string GetMessage(string key) => configuration[key] ?? $"{key} missing in configuration";
 
-    private string? GetLaCode(string filename, string expectedPrefix)
+    private LocalAuthority? GetLocalAuthority(string filename, string expectedPrefix)
     {
         var extIndex = filename.LastIndexOf(".xlsx", StringComparison.OrdinalIgnoreCase);
         string la = filename[expectedPrefix.Length..extIndex];
+        logger.LogInformation("Extracted local authority: {la}.", la);
         if (string.IsNullOrWhiteSpace(la))
         {
             logger.LogWarning("Local authority not found in filename.");
@@ -66,7 +67,7 @@ public class FilenameValidator(IConfiguration configuration, ILogger<FilenameVal
         string laCode = la[..index];
         string laName = la[(index + 1)..];
         logger.LogInformation("Extracted local authority code: {laCode}, local authority name: {laName} from filename.", laCode, laName);
-        
-        return laCode;
+
+        return new LocalAuthority { Code = laCode, Name = laName };
     }
 }
