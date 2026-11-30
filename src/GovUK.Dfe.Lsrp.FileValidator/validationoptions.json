@@ -30,6 +30,10 @@
           {
             "Name": "LocalAuthority",
             "Cell": "B13"
+          },
+          {
+            "Name": "SpreadsheetVersion",
+            "Cell": "C9"
           }
         ]
       }
@@ -52,6 +56,11 @@
             "RuleName": "Rule1",
             "Expression": "!string.IsNullOrEmpty(data.LocalAuthority) && string.Equals(data.LocalAuthority.Split(' ')[0], localAuthority.Code, StringComparison.OrdinalIgnoreCase)",
             "ErrorMessage": "**The local authority code selected in the service does not match the one selected in cell B13 on the Cover worksheet (tab).** If you selected the wrong local authority in the service, then change that. If you selected the wrong local authority on the Cover worksheet, then change that. In either case, please remove the file and upload again."
+          },
+          {
+            "RuleName": "Rule2",
+            "Expression": "string.Equals(data.SpreadsheetVersion, \"2\", StringComparison.OrdinalIgnoreCase)",
+            "ErrorMessage": "**The spreadsheet version in cell C9 on the Cover worksheet (tab) is incorrect**. The version must be 2. Please use the correct version of the spreadsheet, remove the file and upload again."
           }
         ]
       }
