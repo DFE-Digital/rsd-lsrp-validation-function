@@ -63,11 +63,22 @@ public class FilenameValidator(IConfiguration configuration, ILogger<FilenameVal
             return null;
         }
 
-        var index = la.IndexOf('-');
-        string laCode = la[..index];
-        string laName = la[(index + 1)..];
+        var parts = la.Split('-');
+        if (parts.Length < 2)
+        {
+            logger.LogWarning("Local authority format in filename is invalid: {la}.", la);
+            return null;
+        }
+
+        if (!int.TryParse(parts[0], out int laCode))
+        {
+            logger.LogWarning("Local authority code in filename is not a valid integer: {laCode}.", parts[0]);
+            return null;
+        }
+
+        string laName = string.Join("-", parts[1..]);
         logger.LogInformation("Extracted local authority code: {laCode}, local authority name: {laName} from filename.", laCode, laName);
 
-        return new LocalAuthority { Code = laCode, Name = laName };
+        return new LocalAuthority { Code = laCode.ToString(), Name = laName };
     }
 }

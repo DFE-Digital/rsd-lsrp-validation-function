@@ -8,15 +8,13 @@ namespace GovUK.Dfe.Lsrp.FileValidator.Tests;
 
 public class FilenameValidatorTest(ITestOutputHelper output)
 {
-    private const string FilenamePrefix = "lsrp-quarterly-return-";
-    private const string FilenameFormatIncorrectMessage = "FilenameFormatIncorrectMessage test";
-    private const string LocalAuthorityMismatchMessage = "LocalAuthorityMismatchMessage test";
-    private const string FileExtensionIncorrectMessage = "FileExtensionIncorrectMessage test";
     private static readonly IConfiguration configuration;
+    private static readonly string FilenamePrefix;
 
     static FilenameValidatorTest()
     {
         configuration = CreateConfiguration();
+        FilenamePrefix = configuration["FilenamePrefix"];
     }
 
     [Fact]
@@ -39,7 +37,7 @@ public class FilenameValidatorTest(ITestOutputHelper output)
     public async Task ValidateFilename_ShouldReturnTrueForValidUppercaseFilenameAsync()
     {
         // Arrange
-        var filename = $"{FilenamePrefix.ToUpper()}301-BARKING-AND-DAGENHAM.XLSX";
+        var filename = $"{FilenamePrefix}301-BARKING-AND-DAGENHAM.XLSX";
 
         // Act
         var validator = new FilenameValidator(configuration, new TestLogger<FilenameValidator>(output));
@@ -65,7 +63,7 @@ public class FilenameValidatorTest(ITestOutputHelper output)
         // Assert
         Assert.False(result);
         Assert.NotEmpty(errors);
-        Assert.Equal(FilenameFormatIncorrectMessage, errors[0]);
+        Assert.Equal(configuration["FilenameFormatIncorrectMessage"], errors[0]);
         output.WriteLine($"Errors: {string.Join(", ", errors)}");
     }
 
@@ -83,7 +81,7 @@ public class FilenameValidatorTest(ITestOutputHelper output)
         // Assert
         Assert.False(result);
         Assert.NotEmpty(errors);
-        Assert.Equal(LocalAuthorityMismatchMessage, errors[0]);
+        Assert.Equal(configuration["LocalAuthorityMismatchMessage"], errors[0]);
         output.WriteLine($"Errors: {string.Join(", ", errors)}");
     }
 
@@ -91,7 +89,7 @@ public class FilenameValidatorTest(ITestOutputHelper output)
     public async Task ValidateFilename_ShouldReturnFalseForInvalidExtensionAsync()
     {
         // Arrange
-        var filename = "lsrp-quarterly-return-September-2026-301-barking-and-dagenham.csv";
+        var filename = $"{FilenamePrefix}September-2026-301-barking-and-dagenham.csv";
 
         // Act
         var validator = new FilenameValidator(configuration, new TestLogger<FilenameValidator>(output));
@@ -101,7 +99,7 @@ public class FilenameValidatorTest(ITestOutputHelper output)
         // Assert
         Assert.False(result);
         Assert.NotEmpty(errors);
-        Assert.Equal(FileExtensionIncorrectMessage, errors[0]);
+        Assert.Equal(configuration["FileExtensionIncorrectMessage"], errors[0]);
         output.WriteLine($"Errors: {string.Join(", ", errors)}");
     }
 
@@ -119,7 +117,7 @@ public class FilenameValidatorTest(ITestOutputHelper output)
         // Assert
         Assert.False(result);
         Assert.NotEmpty(errors);
-        Assert.Equal(FilenameFormatIncorrectMessage, errors[0]);
+        Assert.Equal(configuration["FilenameFormatIncorrectMessage"], errors[0]);
         output.WriteLine($"Errors: {string.Join(", ", errors)}");
     }
 
@@ -127,19 +125,21 @@ public class FilenameValidatorTest(ITestOutputHelper output)
     public async Task ValidateFilename_ShouldReturnFalseForFilenameWithIncorrectPrefixAsync()
     {
         // Arrange
-        var filename = $"{FilenamePrefix}-September-2026-301-barking-and-dagenham.xlsx";
+        var filename = $"{FilenamePrefix}September-2026-801-bristol-city-of.xlsx";
 
         // Act
         var validator = new FilenameValidator(configuration, new TestLogger<FilenameValidator>(output));
         List<string> errors = [];
-        bool result = await validator.ValidateFilenameAsync(filename, new LocalAuthority { Code = "301", Name = "Barking and Dagenham" }, errors);
+        bool result = await validator.ValidateFilenameAsync(filename, new LocalAuthority { Code = "999" }, errors);
 
         // Assert
         Assert.False(result);
         Assert.NotEmpty(errors);
-        Assert.Equal(FilenameFormatIncorrectMessage, errors[0]);
+        Assert.Equal(configuration["FilenameFormatIncorrectMessage"], errors[0]);
         output.WriteLine($"Errors: {string.Join(", ", errors)}");
     }
+
+    // TODO test with double hyphen in filename, e.g. lsrp-quarterly-return--999-countyshire.xlsx
 
     private static IConfiguration CreateConfiguration()
     {
@@ -147,16 +147,15 @@ public class FilenameValidatorTest(ITestOutputHelper output)
         using JsonDocument localSettings = JsonDocument.Parse(localSettingsStream);
         using MemoryStream valuesStream = new(JsonSerializer.SerializeToUtf8Bytes(localSettings.RootElement.GetProperty("Values")));
 
-        return new ConfigurationBuilder()
-            .AddJsonStream(valuesStream)
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["LocalAuthorityMismatchMessage"] = LocalAuthorityMismatchMessage,
-                ["FilenameFormatIncorrectMessage"] = FilenameFormatIncorrectMessage,
-                ["FileExtensionIncorrectMessage"] = FileExtensionIncorrectMessage
-            })
+        using FileStream errorMessagesStream = File.OpenRead("errormessages.json");
+        using JsonDocument errorMessages = JsonDocument.Parse(errorMessagesStream);
+        using MemoryStream errorMessagesStreamMemory = new(JsonSerializer.SerializeToUtf8Bytes(errorMessages.RootElement));
 
-            .Build();
+        var builder = new ConfigurationBuilder()
+            .AddJsonStream(valuesStream)
+            .AddJsonStream(errorMessagesStreamMemory);
+
+        return builder.Build();
     }
 }
 
