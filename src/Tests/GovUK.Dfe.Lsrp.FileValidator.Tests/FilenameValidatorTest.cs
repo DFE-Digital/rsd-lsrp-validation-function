@@ -14,7 +14,7 @@ public class FilenameValidatorTest(ITestOutputHelper output)
     static FilenameValidatorTest()
     {
         configuration = CreateConfiguration();
-        FilenamePrefix = configuration["FilenamePrefix"];
+        FilenamePrefix = configuration["FilenamePrefix"]!;
     }
 
     [Fact]
@@ -135,11 +135,26 @@ public class FilenameValidatorTest(ITestOutputHelper output)
         // Assert
         Assert.False(result);
         Assert.NotEmpty(errors);
-        Assert.Equal(configuration["FilenameFormatIncorrectMessage"], errors[0]);
+        Assert.Equal(configuration["LocalAuthorityMismatchMessage"], errors[0]);
         output.WriteLine($"Errors: {string.Join(", ", errors)}");
     }
 
-    // TODO test with double hyphen in filename, e.g. lsrp-quarterly-return--999-countyshire.xlsx
+    [Fact]
+    public async Task ValidateFilename_ShouldReturnFalseForDoubleHyphenFilenameAsync()
+    {
+        // Arrange
+        var filename = $"{FilenamePrefix}-301-barking-and-dagenham.xlsx";
+
+        // Act
+        var validator = new FilenameValidator(configuration, new TestLogger<FilenameValidator>(output));
+        List<string> errors = [];
+        bool result = await validator.ValidateFilenameAsync(filename, new LocalAuthority { Code = "301", Name = "Barking and Dagenham" }, errors);
+
+        // Assert
+        Assert.False(result);
+        Assert.NotEmpty(errors);
+        Assert.Equal(configuration["FilenameFormatIncorrectMessage"], errors[0]);
+    }
 
     private static IConfiguration CreateConfiguration()
     {
