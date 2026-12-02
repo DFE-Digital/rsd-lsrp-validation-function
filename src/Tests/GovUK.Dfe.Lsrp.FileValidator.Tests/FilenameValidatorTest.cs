@@ -143,16 +143,15 @@ public class FilenameValidatorTest(ITestOutputHelper output)
 
     private static IConfiguration CreateConfiguration()
     {
-        using FileStream localSettingsStream = File.OpenRead("local.settings.json");
-        using JsonDocument localSettings = JsonDocument.Parse(localSettingsStream);
-        using MemoryStream valuesStream = new(JsonSerializer.SerializeToUtf8Bytes(localSettings.RootElement.GetProperty("Values")));
-
         using FileStream errorMessagesStream = File.OpenRead("errormessages.json");
         using JsonDocument errorMessages = JsonDocument.Parse(errorMessagesStream);
         using MemoryStream errorMessagesStreamMemory = new(JsonSerializer.SerializeToUtf8Bytes(errorMessages.RootElement));
 
         var builder = new ConfigurationBuilder()
-            .AddJsonStream(valuesStream)
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["FilenamePrefix"] = "lsrp-quarterly-return-"
+            })
             .AddJsonStream(errorMessagesStreamMemory);
 
         return builder.Build();
