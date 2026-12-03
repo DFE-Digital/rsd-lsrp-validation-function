@@ -1,5 +1,7 @@
 using GovUK.Dfe.Lsrp.FileValidator.Models;
 using GovUK.Dfe.Lsrp.FileValidator.Services;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -62,7 +64,7 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
         IFileProvider fileProvider = Substitute.For<IFileProvider>();
         ISpreadsheetDataProvider dataProvider = Substitute.For<ISpreadsheetDataProvider>();
         IDataValidator dataValidator = Substitute.For<IDataValidator>();
-        IOptions<ValidationOptions> options = CreateValidOptions();
+        IOptions<ValidationOptions> options = CreateEmptyValiationdOptions();
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
@@ -85,7 +87,7 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
         dataProvider.GetData(Arg.Any<Stream>(), Arg.Any<IEnumerable<SpreadsheetMap>>(), Arg.Any<IList<string>>())
             .Returns((IDictionary<string, object?>)null!);
         IDataValidator dataValidator = Substitute.For<IDataValidator>();
-        IOptions<ValidationOptions> options = CreateValidOptions();
+        IOptions<ValidationOptions> options = CreateEmptyValiationdOptions();
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
@@ -110,7 +112,7 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
             .Returns(spreadsheetData);
         IDataValidator dataValidator = Substitute.For<IDataValidator>();
         dataValidator.ValidateAsync(Arg.Any<object>(), Arg.Any<LocalAuthority>(), Arg.Any<IEnumerable<Workflow>>(), Arg.Any<IList<string>>()).Returns(true);
-        IOptions<ValidationOptions> options = CreateValidOptions();
+        IOptions<ValidationOptions> options = CreateEmptyValiationdOptions();
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
@@ -139,7 +141,7 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
                 return spreadsheetData;
             });
         IDataValidator dataValidator = Substitute.For<IDataValidator>();
-        IOptions<ValidationOptions> options = CreateValidOptions();
+        IOptions<ValidationOptions> options = CreateEmptyValiationdOptions();
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
@@ -165,9 +167,7 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
 
         IDataValidator dataValidator = new DataValidator(NullLogger<DataValidator>.Instance);
 
-        ValidationOptions validationOptions = JsonSerializer.Deserialize<ValidationOptions>(File.ReadAllText("validation-options.json")) ?? throw new InvalidOperationException("ValidationOptions missing in validation-options.json");
-        IOptions<ValidationOptions> options = Substitute.For<IOptions<ValidationOptions>>();
-        options.Value.Returns(validationOptions);
+        IOptions<ValidationOptions> options = CreateValidationOptions();
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
@@ -183,7 +183,7 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task ValidateAsync_WithInvalidData_ReturnsFalse()
+    public async Task ValidateAsync_WithMissingWorksheet_ReturnsFalse()
     {
         const string filename = "qr-test-x.xlsx";
         IFileProvider fileProvider = Substitute.For<IFileProvider>();
@@ -194,15 +194,13 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
         TestLogger<DataValidator> logger = new(output);
         IDataValidator dataValidator = new DataValidator(logger);
 
-        ValidationOptions validationOptions = JsonSerializer.Deserialize<ValidationOptions>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "validation-options.json"))) ?? throw new InvalidOperationException("ValidationOptions missing in validation-options.json");
-        IOptions<ValidationOptions> options = Substitute.For<IOptions<ValidationOptions>>();
-        options.Value.Returns(validationOptions);
+        IOptions<ValidationOptions> options = CreateValidationOptions();
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
         SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, options);
         List<string> errors = new();
-        MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Name = "LA1" } };
+        MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Code = "LA1" } };
         bool result = await service.ValidateAsync(messageData, errors);
 
         output.WriteLine($"Validation result: {result}. Errors: {string.Join(", ", errors)}");
@@ -210,10 +208,44 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
         Assert.NotEmpty(errors);
     }
 
-    private static IOptions<ValidationOptions> CreateValidOptions()
+    [Fact]
+    public async Task ValidateAsync_WithWrongVersion_ReturnsFalse()
+    {
+        const string filename = "qr-test-wrong-version.xlsx";
+        IFileProvider fileProvider = Substitute.For<IFileProvider>();
+        string excelPath = Path.Combine(AppContext.BaseDirectory, filename);
+        fileProvider.GetFileAsync("testuri").Returns(_ => new MemoryStream(File.ReadAllBytes(excelPath)));
+        ISpreadsheetDataProvider dataProvider = new SpreadsheetDataProvider();
+
+        TestLogger<DataValidator> logger = new(output);
+        IDataValidator dataValidator = new DataValidator(logger);
+
+        IOptions<ValidationOptions> options = CreateValidationOptions();
+
+        IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
+        filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, options);
+        List<string> errors = new();
+        MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Code = "LA1" } };
+        bool result = await service.ValidateAsync(messageData, errors);
+
+        output.WriteLine($"Validation result: {result}. Errors: {string.Join(", ", errors)}");
+        Assert.False(result);
+        Assert.NotEmpty(errors);
+    }
+
+    private static IOptions<ValidationOptions> CreateEmptyValiationdOptions()
         => Options.Create(new ValidationOptions
         {
             SpreadsheetMaps = [new SpreadsheetMap()],
             Workflows = [new Workflow()]
         });
+
+    private static IOptions<ValidationOptions> CreateValidationOptions()
+    {
+        IConfigurationRoot configuration = new ConfigurationBuilder().AddJsonFile("validationoptions.json").Build();
+        IConfigurationSection validationSection = configuration.GetSection("ValidationOptions");
+        ValidationOptions validationOptions = validationSection.Get<ValidationOptions>() ?? throw new InvalidOperationException("ValidationOptions missing");
+        return Options.Create(validationOptions);
+    }
 }
