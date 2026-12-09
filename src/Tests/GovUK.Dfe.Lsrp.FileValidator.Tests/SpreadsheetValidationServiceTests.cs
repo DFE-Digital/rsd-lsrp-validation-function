@@ -1,11 +1,7 @@
 using GovUK.Dfe.Lsrp.FileValidator.Models;
 using GovUK.Dfe.Lsrp.FileValidator.Services;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using NSubstitute;
-using RulesEngine.Models;
 using System.Text.Json;
 using Xunit.Abstractions;
 
@@ -14,61 +10,15 @@ namespace GovUK.Dfe.Lsrp.FileValidator.Tests;
 public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
 {
     [Fact]
-    public async Task ValidateAsync_WhenSpreadsheetMapsMissing_ThrowsInvalidOperationException()
-    {
-        IFileProvider fileProvider = Substitute.For<IFileProvider>();
-        ISpreadsheetDataProvider dataProvider = Substitute.For<ISpreadsheetDataProvider>();
-        IDataValidator dataValidator = Substitute.For<IDataValidator>();
-        IOptions<ValidationOptions> options = Options.Create(new ValidationOptions
-        {
-            SpreadsheetMaps = null,
-            Workflows = [new Workflow()]
-        });
-
-        IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, options);
-        List<string> errors = [];
-
-        MessageData messageData = new();
-        InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ValidateAsync(messageData, errors));
-
-        Assert.Equal("Spreadsheet maps missing in configuration.", exception.Message);
-    }
-
-    [Fact]
-    public async Task ValidateAsync_WhenWorkflowsMissing_ThrowsInvalidOperationException()
-    {
-        IFileProvider fileProvider = Substitute.For<IFileProvider>();
-        ISpreadsheetDataProvider dataProvider = Substitute.For<ISpreadsheetDataProvider>();
-        IDataValidator dataValidator = Substitute.For<IDataValidator>();
-        IOptions<ValidationOptions> options = Options.Create(new ValidationOptions
-        {
-            SpreadsheetMaps = [new SpreadsheetMap()],
-            Workflows = null
-        });
-
-        IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, options);
-        List<string> errors = [];
-
-        MessageData messageData = new();
-
-        InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ValidateAsync(messageData, errors));
-
-        Assert.Equal("Workflows missing in configuration.", exception.Message);
-    }
-
-    [Fact]
     public async Task ValidateAsync_WhenFileStreamNull_ThrowsInvalidOperationException()
     {
         IFileProvider fileProvider = Substitute.For<IFileProvider>();
         ISpreadsheetDataProvider dataProvider = Substitute.For<ISpreadsheetDataProvider>();
         IDataValidator dataValidator = Substitute.For<IDataValidator>();
-        IOptions<ValidationOptions> options = CreateEmptyValiationdOptions();
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, options);
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
         List<string> errors = [];
 
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Name = "LA1" } };
@@ -87,12 +37,11 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
         dataProvider.GetData(Arg.Any<Stream>(), Arg.Any<IEnumerable<SpreadsheetMap>>(), Arg.Any<IList<string>>())
             .Returns((IDictionary<string, object?>)null!);
         IDataValidator dataValidator = Substitute.For<IDataValidator>();
-        IOptions<ValidationOptions> options = CreateEmptyValiationdOptions();
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, options);
-        List<string> errors = [];
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
+        List<string> errors = new();
 
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Name = "LA1" } };
 
@@ -111,19 +60,18 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
         dataProvider.GetData(Arg.Any<Stream>(), Arg.Any<IEnumerable<SpreadsheetMap>>(), Arg.Any<IList<string>>())
             .Returns(spreadsheetData);
         IDataValidator dataValidator = Substitute.For<IDataValidator>();
-        dataValidator.ValidateAsync(Arg.Any<object>(), Arg.Any<LocalAuthority>(), Arg.Any<IEnumerable<Workflow>>(), Arg.Any<IList<string>>()).Returns(true);
-        IOptions<ValidationOptions> options = CreateEmptyValiationdOptions();
+        dataValidator.Validate(Arg.Any<object>(), Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, options);
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
         List<string> errors = new();
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Name = "LA1" } };
 
         bool result = await service.ValidateAsync(messageData, errors);
 
         Assert.True(result);
-        await dataValidator.Received(1).ValidateAsync(spreadsheetData, messageData.LocalAuthority, Arg.Any<IEnumerable<Workflow>>(), errors);
+        dataValidator.Received(1).Validate(spreadsheetData, messageData.LocalAuthority, errors);
     }
 
     [Fact]
@@ -141,11 +89,10 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
                 return spreadsheetData;
             });
         IDataValidator dataValidator = Substitute.For<IDataValidator>();
-        IOptions<ValidationOptions> options = CreateEmptyValiationdOptions();
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, options);
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
         List<string> errors = new();
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Name = "LA1" } };
 
@@ -153,7 +100,7 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
 
         Assert.False(result);
         Assert.Single(errors);
-        await dataValidator.DidNotReceive().ValidateAsync(Arg.Any<object>(), Arg.Any<LocalAuthority>(), Arg.Any<IEnumerable<Workflow>>(), Arg.Any<IList<string>>());
+        dataValidator.DidNotReceive().Validate(Arg.Any<object>(), Arg.Any<LocalAuthority>(), Arg.Any<List<string>>());
     }
 
     [Fact]
@@ -165,13 +112,13 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
         fileProvider.GetFileAsync("testuri").Returns(_ => new MemoryStream(File.ReadAllBytes(excelPath)));
         ISpreadsheetDataProvider dataProvider = new SpreadsheetDataProvider();
 
-        IDataValidator dataValidator = new DataValidator(NullLogger<DataValidator>.Instance);
-
-        IOptions<ValidationOptions> options = CreateValidationOptions();
+        var config = TestConfig.GetConfiguration();
+        TestLogger<DataValidator> logger = new(output);
+        IDataValidator dataValidator = new DataValidator(config, logger);
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, options);
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
         List<string> errors = new();
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Code = "LA1", Name = "Local-Authority-1" } };
 
@@ -191,14 +138,13 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
         fileProvider.GetFileAsync("testuri").Returns(_ => new MemoryStream(File.ReadAllBytes(excelPath)));
         ISpreadsheetDataProvider dataProvider = new SpreadsheetDataProvider();
 
+        var config = TestConfig.GetConfiguration();
         TestLogger<DataValidator> logger = new(output);
-        IDataValidator dataValidator = new DataValidator(logger);
-
-        IOptions<ValidationOptions> options = CreateValidationOptions();
+        IDataValidator dataValidator = new DataValidator(config, logger);
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, options);
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
         List<string> errors = new();
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Code = "LA1" } };
         bool result = await service.ValidateAsync(messageData, errors);
@@ -217,14 +163,13 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
         fileProvider.GetFileAsync("testuri").Returns(_ => new MemoryStream(File.ReadAllBytes(excelPath)));
         ISpreadsheetDataProvider dataProvider = new SpreadsheetDataProvider();
 
+        var config = TestConfig.GetConfiguration();
         TestLogger<DataValidator> logger = new(output);
-        IDataValidator dataValidator = new DataValidator(logger);
-
-        IOptions<ValidationOptions> options = CreateValidationOptions();
+        IDataValidator dataValidator = new DataValidator(config, logger);
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, options);
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
         List<string> errors = new();
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Code = "LA1" } };
         bool result = await service.ValidateAsync(messageData, errors);
@@ -232,20 +177,5 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
         output.WriteLine($"Validation result: {result}. Errors: {string.Join(", ", errors)}");
         Assert.False(result);
         Assert.NotEmpty(errors);
-    }
-
-    private static IOptions<ValidationOptions> CreateEmptyValiationdOptions()
-        => Options.Create(new ValidationOptions
-        {
-            SpreadsheetMaps = [new SpreadsheetMap()],
-            Workflows = [new Workflow()]
-        });
-
-    private static IOptions<ValidationOptions> CreateValidationOptions()
-    {
-        IConfigurationRoot configuration = new ConfigurationBuilder().AddJsonFile("validationoptions.json").Build();
-        IConfigurationSection validationSection = configuration.GetSection("ValidationOptions");
-        ValidationOptions validationOptions = validationSection.Get<ValidationOptions>() ?? throw new InvalidOperationException("ValidationOptions missing");
-        return Options.Create(validationOptions);
     }
 }

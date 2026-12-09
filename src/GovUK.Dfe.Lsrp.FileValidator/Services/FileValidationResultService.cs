@@ -1,6 +1,7 @@
 ﻿using GovUK.Dfe.Lsrp.FileValidator.Models;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using System.Net;
 using System.Net.Http.Json;
 
 namespace GovUK.Dfe.Lsrp.FileValidator.Services;
@@ -59,7 +60,22 @@ public class FileValidationResultService : IFileValidationResultService
         if (!response.IsSuccessStatusCode)
         {
             string responseContent = await response.Content.ReadAsStringAsync();
-            throw new HttpRequestException($"Failed to send validation result. Status code: {response.StatusCode}, Response: {responseContent}");
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                logger.LogError("Probable WAF forbidden response when sending validation result for file {FileId}.", fileId);
+            }
+            else
+            {
+                logger.LogError("Failed to send validation result for file {FileId}. Status code: {StatusCode}.", fileId, response.StatusCode);
+            }
+            throw new HttpRequestException($"Failed to send validation result. Status code: {response.StatusCode}, Response: {Truncate(responseContent)}");
         }
+    }
+
+    private static string Truncate(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return s;
+        const int maxLength = 200;
+        return s.Length <= maxLength ? s : s[..maxLength] + "...";
     }
 }
