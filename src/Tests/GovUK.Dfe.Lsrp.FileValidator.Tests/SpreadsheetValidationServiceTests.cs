@@ -1,6 +1,6 @@
 using GovUK.Dfe.Lsrp.FileValidator.Models;
 using GovUK.Dfe.Lsrp.FileValidator.Services;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Configuration;
 using NSubstitute;
 using System.Text.Json;
 using Xunit.Abstractions;
@@ -18,8 +18,9 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
-        List<string> errors = [];
+        var config = ConfigurationFactory.CreateConfiguration();
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, config);
+        List<string> errors = new();
 
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Name = "LA1" } };
 
@@ -40,7 +41,8 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
+        var config = ConfigurationFactory.CreateConfiguration();
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, config);
         List<string> errors = new();
 
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Name = "LA1" } };
@@ -64,7 +66,8 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
+        var config = ConfigurationFactory.CreateConfiguration();
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, config);
         List<string> errors = new();
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Name = "LA1" } };
 
@@ -92,7 +95,8 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
+        var config = ConfigurationFactory.CreateConfiguration();
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, config);
         List<string> errors = new();
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Name = "LA1" } };
 
@@ -118,7 +122,7 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, config);
         List<string> errors = new();
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Code = "LA1", Name = "Local-Authority-1" } };
 
@@ -144,7 +148,8 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
+
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, config);
         List<string> errors = new();
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Code = "LA1" } };
         bool result = await service.ValidateAsync(messageData, errors);
@@ -169,7 +174,7 @@ public class SpreadsheetValidationServiceTests(ITestOutputHelper output)
 
         IFilenameValidator filenameValidator = Substitute.For<IFilenameValidator>();
         filenameValidator.ValidateFilenameAsync("test.xlsx", Arg.Any<LocalAuthority>(), Arg.Any<List<string>>()).Returns(true);
-        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator);
+        SpreadsheetValidationService service = new(filenameValidator, fileProvider, dataProvider, dataValidator, config);
         List<string> errors = new();
         MessageData messageData = new() { FileUri = "testuri", FileName = "test.xlsx", LocalAuthority = new LocalAuthority { Code = "LA1" } };
         bool result = await service.ValidateAsync(messageData, errors);

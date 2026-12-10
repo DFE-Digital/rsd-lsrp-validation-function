@@ -27,15 +27,15 @@ public class DataValidator(IConfiguration config, ILogger<DataValidator> logger)
         if (string.IsNullOrEmpty(version))
         {
             logger.LogWarning("SpreadsheetVersion is missing or empty.");
-            errors.Add(config["SpreadsheetVersionIncorrectMessage"]!);
+            errors.Add(GetMessage("SpreadsheetVersionIncorrectMessage"));
             return;
         }
 
-        string expectedVersion = "2"; // TODO get expected version from config
+        string expectedVersion = config["ExpectedSpreadsheetVersion"] ?? throw new InvalidOperationException("ExpectedSpreadsheetVersion is not configured");
         if (!string.Equals(version, expectedVersion, StringComparison.OrdinalIgnoreCase))
         {
             logger.LogWarning("SpreadsheetVersion '{Version}' does not match expected version '{ExpectedVersion}'.", version, expectedVersion);
-            errors.Add(config["SpreadsheetVersionIncorrectMessage"]!);
+            errors.Add(GetMessage("SpreadsheetVersionIncorrectMessage"));
         }
     }
 
@@ -45,7 +45,7 @@ public class DataValidator(IConfiguration config, ILogger<DataValidator> logger)
         if (string.IsNullOrEmpty(la))
         {
             logger.LogWarning("LocalAuthority is missing or empty.");
-            errors.Add(config["SpreadsheetLocalAuthorityMismatchMessage"]!);
+            errors.Add(GetMessage("SpreadsheetLocalAuthorityMismatchMessage"));
             return;
         }
 
@@ -53,7 +53,7 @@ public class DataValidator(IConfiguration config, ILogger<DataValidator> logger)
         if (!string.Equals(laCode, code, StringComparison.OrdinalIgnoreCase))
         {
             logger.LogWarning("LocalAuthority code '{LaCode}' does not match expected code '{Code}'.", laCode, code);
-            errors.Add(config["SpreadsheetLocalAuthorityMismatchMessage"]!);
+            errors.Add(GetMessage("SpreadsheetLocalAuthorityMismatchMessage"));
             return;
         }
     }
@@ -64,14 +64,14 @@ public class DataValidator(IConfiguration config, ILogger<DataValidator> logger)
         if (string.IsNullOrEmpty(financialYear))
         {
             logger.LogWarning("DataYear is missing or empty.");
-            errors.Add(config["DataYearInvalidMessage"]!);
+            errors.Add(GetMessage("DataYearInvalidMessage"));
             return;
         }
 
         if (!Regex.IsMatch(financialYear, "^20\\d{2}-\\d{2} Quarterly Data$"))
         {
             logger.LogWarning("DataYear '{FinancialYear}' is not a valid year range.", financialYear);
-            errors.Add(config["DataYearInvalidMessage"]!);
+            errors.Add(GetMessage("DataYearInvalidMessage"));
             return;
         }
 
@@ -80,7 +80,8 @@ public class DataValidator(IConfiguration config, ILogger<DataValidator> logger)
         if (endYear - startYear != 1)
         {
             logger.LogWarning("DataYear '{FinancialYear}' is not a consecutive year range.", financialYear);
-            errors.Add(config["DataYearInvalidMessage"]!);
+            errors.Add(GetMessage("DataYearInvalidMessage"));
         }
     }
+    private string GetMessage(string key) => config[key] ?? $"{key} undefined";
 }

@@ -10,7 +10,7 @@ public class FilenameValidator(IConfiguration configuration, ILogger<FilenameVal
     {
         if (string.IsNullOrWhiteSpace(filename)) throw new ArgumentException("Filename cannot be null or whitespace.", nameof(filename));
 
-        var expectedPrefix = configuration["FilenamePrefix"];
+        var expectedPrefix = configuration["FilenamePrefix"] ?? throw new InvalidOperationException("Expected filename prefix is not configured.");
         if (string.IsNullOrWhiteSpace(expectedPrefix))
         {
             throw new InvalidOperationException("Expected filename prefix is not configured.");
@@ -19,14 +19,14 @@ public class FilenameValidator(IConfiguration configuration, ILogger<FilenameVal
         if (!filename.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase))
         {
             logger.LogWarning("Filename does not start with the expected prefix '{expectedPrefix}'.", expectedPrefix);
-            AddError(errors, "FilenameFormatIncorrectMessage");
+            errors.Add(GetMessage("FilenameFormatIncorrectMessage"));
             return false;
         }
 
         if (!filename.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
         {
             logger.LogWarning("Filename does not have the expected .xlsx extension.");
-            AddError(errors, "FileExtensionIncorrectMessage");
+            errors.Add(GetMessage("FileExtensionIncorrectMessage"));
             return false;
         }
 
@@ -34,23 +34,21 @@ public class FilenameValidator(IConfiguration configuration, ILogger<FilenameVal
         if (la == null || string.IsNullOrWhiteSpace(la.Code))
         {
             logger.LogWarning("Filename does not have the expected format.");
-            AddError(errors, "FilenameFormatIncorrectMessage");
+            errors.Add(GetMessage("FilenameFormatIncorrectMessage"));
             return false;
         }
 
         if (!string.Equals(localAuthority.Code, la.Code, StringComparison.OrdinalIgnoreCase))
         {
             logger.LogWarning("Local authority code {laCode} does not match that in message {messageLaCode}.", la.Code, localAuthority.Code);
-            AddError(errors, "LocalAuthorityMismatchMessage");
+            errors.Add(GetMessage("LocalAuthorityMismatchMessage"));
             return false;
         }
 
         return true;
     }
 
-    private void AddError(List<string> errors, string key) => errors.Add(GetMessage(key));
-
-    private string GetMessage(string key) => configuration[key] ?? $"{key} missing in configuration";
+    private string GetMessage(string key) => configuration[key] ?? $"{key} undefined";
 
     private LocalAuthority? GetLocalAuthority(string filename, string expectedPrefix)
     {

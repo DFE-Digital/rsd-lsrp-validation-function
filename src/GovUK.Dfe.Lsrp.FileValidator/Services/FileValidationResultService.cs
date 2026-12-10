@@ -20,23 +20,9 @@ public class FileValidationResultService : IFileValidationResultService
         this.httpClientFactory = httpClientFactory;
         this.logger = logger;
 
-        TenantId = configuration["TenantId"]!;
-        if (string.IsNullOrWhiteSpace(TenantId))
-        {
-            throw new ArgumentException("TenantId configuration is empty or whitespace");
-        }
-
-        FilesUrl = configuration["ValidationResultFilesUrl"]!;
-        if (string.IsNullOrWhiteSpace(FilesUrl))
-        {
-            throw new ArgumentException("ValidationResultFilesUrl configuration is empty or whitespace");
-        }
-
-        ApiKey = configuration["ValidationResultApiKey"]!;
-        if (string.IsNullOrWhiteSpace(ApiKey))
-        {
-            throw new ArgumentException("ValidationResultApiKey configuration is empty or whitespace");
-        }
+        TenantId = configuration["TenantId"] ?? throw new InvalidOperationException("TenantId is not configured.");
+        FilesUrl = configuration["ValidationResultFilesUrl"] ?? throw new InvalidOperationException("ValidationResultFilesUrl is not configured.");
+        ApiKey = configuration["ValidationResultApiKey"] ?? throw new InvalidOperationException("ValidationResultApiKey is not configured.");
     }
 
     public async Task SendResultAsync(string fileId, bool isValid, IEnumerable<string> errors)
