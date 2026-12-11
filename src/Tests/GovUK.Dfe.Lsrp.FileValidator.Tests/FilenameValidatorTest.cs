@@ -2,7 +2,6 @@
 using GovUK.Dfe.Lsrp.FileValidator.Services;
 using Microsoft.Extensions.Configuration;
 using Xunit.Abstractions;
-using System.Text.Json;
 
 namespace GovUK.Dfe.Lsrp.FileValidator.Tests;
 
@@ -13,7 +12,7 @@ public class FilenameValidatorTest(ITestOutputHelper output)
 
     static FilenameValidatorTest()
     {
-        configuration = CreateConfiguration();
+        configuration = ConfigurationFactory.CreateConfiguration();
         FilenamePrefix = configuration["FilenamePrefix"]!;
     }
 
@@ -154,22 +153,6 @@ public class FilenameValidatorTest(ITestOutputHelper output)
         Assert.False(result);
         Assert.NotEmpty(errors);
         Assert.Equal(configuration["FilenameFormatIncorrectMessage"], errors[0]);
-    }
-
-    private static IConfiguration CreateConfiguration()
-    {
-        using FileStream errorMessagesStream = File.OpenRead("errormessages.json");
-        using JsonDocument errorMessages = JsonDocument.Parse(errorMessagesStream);
-        using MemoryStream errorMessagesStreamMemory = new(JsonSerializer.SerializeToUtf8Bytes(errorMessages.RootElement));
-
-        var builder = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["FilenamePrefix"] = "lsrp-quarterly-return-"
-            })
-            .AddJsonStream(errorMessagesStreamMemory);
-
-        return builder.Build();
     }
 }
 

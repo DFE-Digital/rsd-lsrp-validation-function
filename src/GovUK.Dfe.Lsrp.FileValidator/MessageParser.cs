@@ -34,7 +34,7 @@ namespace GovUK.Dfe.Lsrp.FileValidator
 
             if (!HasLocalAuthority(fileMessage.Message, out LocalAuthority? localAuthority))
             {
-                errors.Add(configuration["LocalAuthorityMissingMessage"] ?? "Local authority is missing or invalid.");
+                errors.Add(GetMessage("LocalAuthorityMissingMessage"));
             }
 
             messageData.LocalAuthority = localAuthority;
@@ -83,5 +83,7 @@ namespace GovUK.Dfe.Lsrp.FileValidator
                 return false;
             }
         }
+
+        private string GetMessage(string key) => configuration[key] ?? $"{key} undefined";
     }
 }

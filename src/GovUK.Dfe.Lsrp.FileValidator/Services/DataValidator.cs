@@ -1,33 +1,87 @@
 ﻿using GovUK.Dfe.Lsrp.FileValidator.Models;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using RulesEngine.Models;
 using System.Text.RegularExpressions;
 
 namespace GovUK.Dfe.Lsrp.FileValidator.Services;
 
-public class DataValidator(ILogger<DataValidator> logger) : IDataValidator
+public class DataValidator(IConfiguration config, ILogger<DataValidator> logger) : IDataValidator
 {
-    public async Task<bool> ValidateAsync(dynamic data, LocalAuthority localAuthority, IEnumerable<Workflow> workflows, IList<string> errors)
+    public bool Validate(dynamic data, LocalAuthority localAuthority, List<string> errors)
     {
-        ReSettings reSettings = new() { CustomTypes = [typeof(Regex)] };
-        RulesEngine.RulesEngine rulesEngine = new(workflows.ToArray(), reSettings);
-        foreach (var workflow in workflows)
+        List<string> dataErrors = [];
+        ValidateLocalAuthority(data.LocalAuthority, localAuthority.Code, dataErrors);
+        ValidateVersion(data.SpreadsheetVersion, dataErrors);
+        ValidateDataYear(data.DataYear, dataErrors);
+        if (dataErrors.Count > 0)
         {
-            await RunWorkflowAsync(data, localAuthority, rulesEngine, errors, workflow);
+            errors.AddRange(dataErrors);
         }
 
-        return !errors.Any();
+        return dataErrors.Count == 0;
     }
 
-    private async Task RunWorkflowAsync(dynamic data, LocalAuthority localAuthority, RulesEngine.RulesEngine rulesEngine, IList<string> errors, Workflow workflow)
+    private void ValidateVersion(dynamic spreadsheetVersion, List<string> errors)
     {
-        RuleParameter[] ruleParams = [new("data", data), new("localAuthority", localAuthority)];
-        IEnumerable<RuleResultTree> results = await rulesEngine.ExecuteAllRulesAsync(workflow.WorkflowName, ruleParams);
-
-        foreach (RuleResultTree? result in results.Where(x => !x.IsSuccess))
+        string? version = spreadsheetVersion as string;
+        if (string.IsNullOrEmpty(version))
         {
-            logger.LogWarning("Validation failed for workflow {WorkflowName}, rule {RuleName}. Exception: {ExceptionMessage}", workflow.WorkflowName, result.Rule, result.ExceptionMessage);
-            errors.Add(result.ExceptionMessage);
+            logger.LogWarning("SpreadsheetVersion is missing or empty.");
+            errors.Add(GetMessage("SpreadsheetVersionIncorrectMessage"));
+            return;
+        }
+
+        string expectedVersion = config["ExpectedSpreadsheetVersion"] ?? throw new InvalidOperationException("ExpectedSpreadsheetVersion is not configured");
+        if (!string.Equals(version, expectedVersion, StringComparison.OrdinalIgnoreCase))
+        {
+            logger.LogWarning("SpreadsheetVersion '{Version}' does not match expected version '{ExpectedVersion}'.", version, expectedVersion);
+            errors.Add(GetMessage("SpreadsheetVersionIncorrectMessage"));
         }
     }
+
+    private void ValidateLocalAuthority(dynamic localAuthority, string code, List<string> errors)
+    {
+        string? la = localAuthority as string;
+        if (string.IsNullOrEmpty(la))
+        {
+            logger.LogWarning("LocalAuthority is missing or empty.");
+            errors.Add(GetMessage("SpreadsheetLocalAuthorityMismatchMessage"));
+            return;
+        }
+
+        string laCode = la.Split(' ')[0];
+        if (!string.Equals(laCode, code, StringComparison.OrdinalIgnoreCase))
+        {
+            logger.LogWarning("LocalAuthority code '{LaCode}' does not match expected code '{Code}'.", laCode, code);
+            errors.Add(GetMessage("SpreadsheetLocalAuthorityMismatchMessage"));
+            return;
+        }
+    }
+
+    private void ValidateDataYear(dynamic dataYear, List<string> errors)
+    {
+        string? financialYear = dataYear as string;
+        if (string.IsNullOrEmpty(financialYear))
+        {
+            logger.LogWarning("DataYear is missing or empty.");
+            errors.Add(GetMessage("DataYearInvalidMessage"));
+            return;
+        }
+
+        if (!Regex.IsMatch(financialYear, "^20\\d{2}-\\d{2} Quarterly Data$"))
+        {
+            logger.LogWarning("DataYear '{FinancialYear}' is not a valid year range.", financialYear);
+            errors.Add(GetMessage("DataYearInvalidMessage"));
+            return;
+        }
+
+        var startYear = int.Parse(financialYear[..4]);
+        var endYear = int.Parse(financialYear.Substring(5, 2)) + 2000;
+        if (endYear - startYear != 1)
+        {
+            logger.LogWarning("DataYear '{FinancialYear}' is not a consecutive year range.", financialYear);
+            errors.Add(GetMessage("DataYearInvalidMessage"));
+        }
+    }
+    private string GetMessage(string key) => config[key] ?? $"{key} undefined";
 }

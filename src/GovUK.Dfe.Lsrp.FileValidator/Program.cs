@@ -1,6 +1,5 @@
 using Azure.Monitor.OpenTelemetry.Exporter;
 using GovUK.Dfe.Lsrp.FileValidator;
-using GovUK.Dfe.Lsrp.FileValidator.Models;
 using GovUK.Dfe.Lsrp.FileValidator.Services;
 using Microsoft.Azure.Functions.Worker.Builder;
 using Microsoft.Azure.Functions.Worker.OpenTelemetry;
@@ -12,16 +11,7 @@ var builder = FunctionsApplication.CreateBuilder(args);
 
 builder.ConfigureFunctionsWebApplication();
 
-builder.Configuration.AddJsonFile("validationoptions.json");
 builder.Configuration.AddJsonFile("errormessages.json");
-
-IConfigurationSection validationSection = builder.Configuration.GetSection("ValidationOptions");
-if (validationSection == null || !validationSection.Exists())
-{
-     throw new InvalidOperationException("ValidationOptions section missing in configuration.");
-}
-
-builder.Services.Configure<ValidationOptions>(validationSection);
 
 if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APPLICATIONINSIGHTS_CONNECTION_STRING")))
 {

@@ -1,6 +1,7 @@
 ﻿using GovUK.Dfe.Lsrp.FileValidator.Models;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using System.Net;
 using System.Net.Http.Json;
 
 namespace GovUK.Dfe.Lsrp.FileValidator.Services;
@@ -19,23 +20,9 @@ public class FileValidationResultService : IFileValidationResultService
         this.httpClientFactory = httpClientFactory;
         this.logger = logger;
 
-        TenantId = configuration["TenantId"]!;
-        if (string.IsNullOrWhiteSpace(TenantId))
-        {
-            throw new ArgumentException("TenantId configuration is empty or whitespace");
-        }
-
-        FilesUrl = configuration["ValidationResultFilesUrl"]!;
-        if (string.IsNullOrWhiteSpace(FilesUrl))
-        {
-            throw new ArgumentException("ValidationResultFilesUrl configuration is empty or whitespace");
-        }
-
-        ApiKey = configuration["ValidationResultApiKey"]!;
-        if (string.IsNullOrWhiteSpace(ApiKey))
-        {
-            throw new ArgumentException("ValidationResultApiKey configuration is empty or whitespace");
-        }
+        TenantId = configuration["TenantId"] ?? throw new InvalidOperationException("TenantId is not configured.");
+        FilesUrl = configuration["ValidationResultFilesUrl"] ?? throw new InvalidOperationException("ValidationResultFilesUrl is not configured.");
+        ApiKey = configuration["ValidationResultApiKey"] ?? throw new InvalidOperationException("ValidationResultApiKey is not configured.");
     }
 
     public async Task SendResultAsync(string fileId, bool isValid, IEnumerable<string> errors)
@@ -59,7 +46,22 @@ public class FileValidationResultService : IFileValidationResultService
         if (!response.IsSuccessStatusCode)
         {
             string responseContent = await response.Content.ReadAsStringAsync();
-            throw new HttpRequestException($"Failed to send validation result. Status code: {response.StatusCode}, Response: {responseContent}");
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                logger.LogError("Probable WAF forbidden response when sending validation result for file {FileId}.", fileId);
+            }
+            else
+            {
+                logger.LogError("Failed to send validation result for file {FileId}. Status code: {StatusCode}.", fileId, response.StatusCode);
+            }
+            throw new HttpRequestException($"Failed to send validation result. Status code: {response.StatusCode}, Response: {Truncate(responseContent)}");
         }
+    }
+
+    private static string Truncate(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return s;
+        const int maxLength = 200;
+        return s.Length <= maxLength ? s : s[..maxLength] + "...";
     }
 }
